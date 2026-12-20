@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -86,6 +87,11 @@ function Field({
 }
 
 export default function AuthCard() {
+  const params = useSearchParams();
+  const next = params.get("next");
+  const reason = params.get("reason");
+  const gatedByCart = reason === "cart";
+
   const [mode, setMode] = useState<Mode>("login");
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -211,6 +217,30 @@ export default function AuthCard() {
               </button>
             ))}
           </div>
+
+          {gatedByCart && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-4 flex items-start gap-2.5 rounded-2xl border border-brand-500/40 bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800"
+            >
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+              <span>
+                <strong className="font-bold">
+                  Log in to add items to your cart.
+                </strong>{" "}
+                Guests can browse the whole catalogue, but checking out needs an
+                account.
+                {next && next !== "/" && (
+                  <>
+                    {" "}
+                    You&apos;ll come back to{" "}
+                    <span className="font-semibold">{next}</span> right after.
+                  </>
+                )}
+              </span>
+            </motion.div>
+          )}
 
           <AnimatePresence mode="wait">
             <motion.div
