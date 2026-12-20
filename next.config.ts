@@ -34,6 +34,12 @@ const nextConfig: NextConfig = {
         hostname: "www.pinterest.com",
         pathname: "/**",
       },
+      {
+        // Backend catalogue images (seeded products & categories).
+        protocol: "https",
+        hostname: "cdn.dummyjson.com",
+        pathname: "/**",
+      },
     ],
   },
 };
