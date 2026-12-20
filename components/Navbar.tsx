@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutGrid,
+  LogOut,
   MapPin,
   Menu,
   Phone,
@@ -15,7 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { categories } from "@/lib/data";
+import { logOut, restoreSession, useSession } from "@/lib/auth";
+import { useCategories } from "@/lib/use-categories";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -45,10 +47,20 @@ function LogoMark() {
   );
 }
 
+function SessionAvatar({ name }: { name: string }) {
+  return (
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-[11px] font-bold text-ink-950">
+      {name.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { count } = useCart();
+  const session = useSession();
+  const { categories } = useCategories();
 
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -64,6 +76,18 @@ export default function Navbar() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // The cookie is httpOnly — reconcile the rendered session with it on load.
+  useEffect(() => {
+    void restoreSession();
+  }, []);
+
+  const handleLogout = async () => {
+    closeOverlays();
+    await logOut();
+    router.push("/");
+    router.refresh();
+  };
 
   useEffect(() => {
     document.body.style.overflow = searchOpen || mobileOpen ? "hidden" : "";
@@ -217,14 +241,36 @@ export default function Navbar() {
               </AnimatePresence>
             </Link>
 
-            <Link
-              href="/login"
-              onClick={closeOverlays}
-              className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-brand-400 hover:bg-brand-500 hover:text-ink-950 sm:flex"
-            >
-              Log In
-              <User className="h-4 w-4 text-brand-400 group-hover:text-ink-950" />
-            </Link>
+            {session ? (
+              <div className="hidden items-center gap-2 sm:flex">
+                <span
+                  title={session.email}
+                  className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white"
+                >
+                  <SessionAvatar name={session.name} />
+                  <span className="max-w-24 truncate">
+                    {session.name.split(" ")[0]}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  aria-label="Log out"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-brand-400 hover:text-brand-400"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                onClick={closeOverlays}
+                className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-brand-400 hover:bg-brand-500 hover:text-ink-950 sm:flex"
+              >
+                Log In
+                <User className="h-4 w-4 text-brand-400 group-hover:text-ink-950" />
+              </Link>
+            )}
 
             <button
               type="button"
@@ -295,13 +341,34 @@ export default function Navbar() {
               >
                 <Search className="h-4 w-4" /> Search products
               </button>
-              <Link
-                href="/login"
-                onClick={closeOverlays}
-                className="flex items-center justify-center gap-2 rounded-full border border-white/20 px-5 py-3.5 font-semibold text-white"
-              >
-                <User className="h-4 w-4 text-brand-400" /> Log In
-              </Link>
+              {session ? (
+                <>
+                  <div className="flex items-center justify-between gap-3 rounded-full border border-white/20 px-5 py-3.5 text-sm font-semibold text-white">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <SessionAvatar name={session.name} />
+                      <span className="truncate">{session.name}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-white/50 capitalize">
+                      {session.role}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="flex items-center justify-center gap-2 rounded-full bg-brand-500 px-5 py-3.5 font-semibold text-ink-950"
+                  >
+                    <LogOut className="h-4 w-4" /> Log out
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={closeOverlays}
+                  className="flex items-center justify-center gap-2 rounded-full border border-white/20 px-5 py-3.5 font-semibold text-white"
+                >
+                  <User className="h-4 w-4 text-brand-400" /> Log In
+                </Link>
+              )}
               <div className="mt-4 flex flex-col gap-2 text-sm text-white/70">
                 <a
                   href="tel:+18005550199"

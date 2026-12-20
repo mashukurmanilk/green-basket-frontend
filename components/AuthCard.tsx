@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
+import { setSession, type Session } from "@/lib/auth";
 
 type Mode = "login" | "register";
 
@@ -87,6 +88,7 @@ function Field({
 
 export default function AuthCard() {
   const params = useSearchParams();
+  const router = useRouter();
   const next = params.get("next");
   const reason = params.get("reason");
   const gatedByCart = reason === "cart";
@@ -94,29 +96,32 @@ export default function AuthCard() {
   const [mode, setMode] = useState<Mode>("login");
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const switchMode = (next: Mode) => {
     setMode(next);
     setErrors({});
     setNotice(null);
+    setFailure(null);
   };
 
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const nextErrors: Errors = {};
 
-    const email = String(form.get("email") ?? "");
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    const name = String(form.get("name") ?? "").trim();
+    const photo = String(form.get("photo") ?? "").trim();
+    const role = String(form.get("role") ?? "user") === "manager" ? "manager" : "user";
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       nextErrors.email = "Enter a valid email address.";
     }
 
     if (mode === "register") {
-      const name = String(form.get("name") ?? "").trim();
-      const photo = String(form.get("photo") ?? "").trim();
-      const password = String(form.get("password") ?? "");
-
       if (name.length < 2) nextErrors.name = "Please enter your full name.";
       if (photo && !/^https?:\/\//.test(photo)) {
         nextErrors.photo = "Photo URL must start with http:// or https://";
@@ -128,18 +133,55 @@ export default function AuthCard() {
       } else if (password.length < 6) {
         nextErrors.password = "Must be at least 6 characters long.";
       }
+    } else if (!password) {
+      nextErrors.password = "Enter your password.";
     }
 
     setErrors(nextErrors);
+    setFailure(null);
+    setNotice(null);
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
-    window.setTimeout(() => {
+    try {
+      const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const payload =
+        mode === "login"
+          ? { email, password }
+          : { name, email, photoURL: photo, password, role };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        needsLogin?: boolean;
+        user?: Session;
+      } | null;
+
+      if (!res.ok || !json?.success) {
+        setFailure(json?.message ?? "Something went wrong. Please try again.");
+        return;
+      }
+
+      if (!json.user) {
+        // Account created but the follow-up sign-in failed — switch to log in.
+        setNotice(json.message ?? "Registration successful — log in to continue.");
+        switchMode("login");
+        return;
+      }
+
+      setSession(json.user);
+      router.push(next && next.startsWith("/") ? next : "/");
+      router.refresh();
+    } catch {
+      setFailure("Could not reach the server. Is the backend running?");
+    } finally {
       setSubmitting(false);
-      setNotice(
-        "Forms are validated and ready — connect the authentication API to enable real sign-in.",
-      );
-    }, 700);
+    }
   };
 
   return (
@@ -324,6 +366,18 @@ export default function AuthCard() {
                       : "Register"}
                   {!submitting && <ArrowRight className="h-4 w-4" />}
                 </button>
+
+                {failure && (
+                  <motion.p
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs leading-relaxed text-red-700"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                    {failure}
+                  </motion.p>
+                )}
 
                 {notice && (
                   <motion.p

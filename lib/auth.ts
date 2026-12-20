@@ -3,18 +3,24 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Lightweight client-side session store.
+ * Client-side session store.
  *
- * Nothing writes to it yet — the sign-in / sign-up forms are UI-only until the
- * authentication API is connected. When it lands, call `setSession()` on a
- * successful response and `clearSession()` on logout; every consumer below
- * (navbar, cart guard, …) reacts automatically.
+ * The source of truth is the httpOnly `gb_session` cookie minted by
+ * `lib/session.ts` (signed with `jsonwebtoken`); this store is only the
+ * reactive mirror that components render from, seeded from localStorage for an
+ * instant first paint and reconciled with `/api/auth/me` via
+ * `restoreSession()`. `setSession()` runs after a successful sign-in /
+ * registration and `logOut()` after sign-out — every consumer below (navbar,
+ * cart guard, …) reacts automatically.
  */
+export type Role = "user" | "manager" | "admin";
+
 export type Session = {
+  id: string;
   name: string;
   email: string;
   photo?: string;
-  role: "user" | "manager";
+  role: Role;
 };
 
 const STORAGE_KEY = "greencart:session:v1";
@@ -55,7 +61,8 @@ function hydrate() {
     if (
       parsed &&
       typeof parsed === "object" &&
-      typeof (parsed as Session).email === "string"
+      typeof (parsed as Session).email === "string" &&
+      typeof (parsed as Session).id === "string"
     ) {
       snapshot = parsed as Session;
       notify();
@@ -83,7 +90,10 @@ if (typeof window !== "undefined") {
     try {
       const parsed: unknown = event.newValue ? JSON.parse(event.newValue) : null;
       snapshot =
-        parsed && typeof parsed === "object"
+        parsed &&
+        typeof parsed === "object" &&
+        typeof (parsed as Session).email === "string" &&
+        typeof (parsed as Session).id === "string"
           ? (parsed as Session)
           : (EMPTY as Session | null);
       notify();
@@ -111,5 +121,46 @@ export function setSession(session: Session): void {
 
 /** Drop the session on logout. */
 export function clearSession(): void {
+  commit(null);
+}
+
+/**
+ * Reconcile the mirror with the httpOnly cookie after a page load: the cookie
+ * is what actually authenticates requests, so a missing/expired one clears the
+ * local copy and a fresh one overwrites stale profile data.
+ */
+export async function restoreSession(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
+    if (res.ok) {
+      const json = (await res.json().catch(() => null)) as { user?: Session } | null;
+      const user = json?.user;
+      if (user && user.email && user.id) {
+        if (
+          snapshot?.id !== user.id ||
+          snapshot.name !== user.name ||
+          snapshot.email !== user.email ||
+          snapshot.role !== user.role ||
+          snapshot.photo !== user.photo
+        ) {
+          commit(user);
+        }
+      }
+      return;
+    }
+    if (res.status === 401 && snapshot) commit(null);
+  } catch {
+    /* offline — keep whatever mirror we already have */
+  }
+}
+
+/** Ask the server to clear the session cookie, then drop the local copy. */
+export async function logOut(): Promise<void> {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch {
+    /* the cookie is httpOnly — the local copy is all we can clear */
+  }
   commit(null);
 }
