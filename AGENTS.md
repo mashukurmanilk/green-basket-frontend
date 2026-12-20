@@ -40,7 +40,7 @@ npx tsc --noEmit # standalone typecheck (no npm script; ~30s)
 
 - `cacheComponents: true` in `next.config.ts`: any component calling `useSearchParams()` must be inside a `<Suspense>` boundary in its page, or the build errors/falls back. Working examples: `app/login/page.tsx`, `app/shop/page.tsx`.
 - `next.config.ts` is **not** hot-reloaded. After editing `images.remotePatterns`, restart the server or you keep the old allowlist.
-- Image hosts are allowlisted exactly: `images.unsplash.com`, `plus.unsplash.com`, `randomuser.me`, `www.pinterest.com`. A *subdomain difference* (`www.` vs bare) fails the check. Also: a Pinterest **pin page URL returns HTML**, not an image — allowlisting it still yields a broken `next/image`; use a direct image URL instead.
+- Image hosts are allowlisted exactly: `images.unsplash.com`, `plus.unsplash.com`, `randomuser.me`, `www.pinterest.com`, `cdn.dummyjson.com` (product photos). A *subdomain difference* (`www.` vs bare) fails the check. Also: a Pinterest **pin page URL returns HTML**, not an image — allowlisting it still yields a broken `next/image`; use a direct image URL instead.
 - `new Date()` cannot run during prerender → dynamic year lives in `components/CopyrightYear.tsx` (client, `useSyncExternalStore` with a build-time server snapshot).
 - `lucide-react@1.x` no longer exports brand icons (Facebook/Instagram/X) — the footer socials are hand-written inline SVGs in `components/Footer.tsx`.
 
@@ -53,9 +53,9 @@ npx tsc --noEmit # standalone typecheck (no npm script; ~30s)
 
 ## Data and client state
 
-- `lib/data.ts`: `fetchProducts()` reads `NEXT_PUBLIC_API_URL` and **silently falls back to `sampleProducts`** on any error/empty env. Seeing sample data + skeletons is normal — don't debug a "missing" API. Only env var in use (see `.env.example`); credentials belong to the backend, never this repo.
-- `lib/cart.tsx` (cart) and `lib/auth.ts` (session) are module-level `useSyncExternalStore` stores over localStorage, **not** React context state. Follow that pattern for new shared client state — `react-hooks/set-state-in-effect` is enforced by lint, so hydrate inside `subscribe()` instead of `useEffect`.
-- Auth is UI-only so far: nothing ever calls `setSession()`, so `isAuthenticated()` is always `false` and **Add to Cart always redirects guests to `/login?next=…&reason=cart`**. That is intended. Real sign-in = call `setSession({ name, email, role })` from `AuthCard`'s submit handler.
+- `lib/data.ts`: `fetchProducts()` / `fetchCategories()` read `NEXT_PUBLIC_API_URL` and **silently fall back to `sampleProducts`** on any error/empty env. Seeing sample data + skeletons is normal — don't debug a "missing" API. Categories are DB-driven everywhere (`useCategories()` with static fallback + curated per-slug images/blurbs in this file). Only env var in use (see `.env.example`); credentials belong to the backend, never this repo.
+- `lib/cart.tsx` (cart) and `lib/auth.ts` (session) are module-level `useSyncExternalStore` stores, **not** React context state. Follow that pattern for new shared client state — `react-hooks/set-state-in-effect` is enforced by lint, so hydrate inside `subscribe()` instead of `useEffect`. The cart is **server-backed while signed in** (mirrored to `/api/cart/*` proxies, MongoDB is the source of truth); localStorage is only the guest/offline cache, cleared on sign-out.
+- Auth is **wired to the backend**: `components/AuthCard.tsx` POSTs to `/api/auth/{login,register}` → route handlers in `app/api/auth/*` call the Express API (`NEXT_PUBLIC_API_URL`) and mint an httpOnly `gb_session` cookie (`lib/session.ts`, secret = `JWT_SECRET` in `.env`) that **wraps the backend's own JWT**. `/api/auth/me` re-validates that token against the backend on every page load (401/403 → session destroyed, backend down → 503, client keeps its localStorage mirror). Cart calls go through `lib/proxy.ts` `proxyAuthed()` (session required → Bearer forwarded → cookie destroyed on 401/403). `lib/auth.ts` stays the client mirror (`useSession`/`restoreSession`/`logOut`); `lib/api.ts` is the server-side backend client — never import it from a client component. Database credentials are only ever read by the backend.
 
 ## Repo hygiene
 
