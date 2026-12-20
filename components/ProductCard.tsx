@@ -4,22 +4,27 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, Plus, ShoppingCart, Star } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { isAuthenticated } from "@/lib/auth";
+import { isAuthenticated, restoreSession } from "@/lib/auth";
 import type { Product } from "@/lib/data";
 
 const money = (v: number) =>
   v.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 export default function ProductCard({ product }: { product: Product }) {
-  const { addItem, lastAddedId } = useCart();
+  const { addItem, lastAddedId, error } = useCart();
   const justAdded = lastAddedId === product.id;
+  const cartError = error && error.id === product.id ? error.message : null;
   const router = useRouter();
   const pathname = usePathname();
 
   const price = product.discountPrice ?? product.price;
 
   /** Guests are never allowed to add items — they are sent to sign in first. */
-  const addToCart = () => {
+  const addToCart = async () => {
+    // Cold start: localStorage may still be empty while the session cookie is
+    // valid, so give the cookie a chance to restore the session first.
+    if (!isAuthenticated()) await restoreSession();
+
     if (!isAuthenticated()) {
       router.push(`/login?next=${encodeURIComponent(pathname)}&reason=cart`);
       return;
@@ -141,6 +146,15 @@ export default function ProductCard({ product }: { product: Product }) {
             </>
           )}
         </button>
+
+        {cartError && (
+          <p
+            role="alert"
+            className="mt-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-700"
+          >
+            {cartError}
+          </p>
+        )}
       </div>
     </article>
   );
