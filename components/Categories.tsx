@@ -1,11 +1,15 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Reveal from "./Reveal";
 import SectionHeading from "./SectionHeading";
-import { categories } from "@/lib/data";
+import { useCategories } from "@/lib/use-categories";
 
 export default function Categories() {
+  const { categories } = useCategories();
+
   return (
     <section className="bg-cream py-20 sm:py-24">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10">

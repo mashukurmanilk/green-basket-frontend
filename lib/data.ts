@@ -34,6 +34,7 @@ export type Category = {
   image: string;
   count: number;
   blurb: string;
+  slug?: string;
 };
 
 export const categories: Category[] = [
@@ -282,6 +283,30 @@ const num = (v: unknown, fallback = 0) =>
 const bool = (v: unknown, fallback = true) =>
   typeof v === "boolean" ? v : fallback;
 
+/** Pick a list payload out of the backend's `{ success, items, … }` envelope. */
+function listOf(json: unknown): unknown[] {
+  if (Array.isArray(json)) return json;
+  const record = asRecord(json);
+  const list = record?.items ?? record?.products ?? record?.data ?? record?.categories;
+  return Array.isArray(list) ? list : [];
+}
+
+/** GET a backend path with a short timeout; throws on any failure. */
+async function getJson(path: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function normalize(raw: unknown, index: number): Product | null {
   const r = asRecord(raw);
   if (!r) return null;
@@ -318,10 +343,13 @@ function normalize(raw: unknown, index: number): Product | null {
         ? Math.round(((price - discountPriceRaw) / price) * 100)
         : undefined,
     image: str(
-      r.image ?? (images.length > 0 ? images[0] : ""),
+      r.imageUrl ?? r.image ?? (images.length > 0 ? images[0] : ""),
       img("photo-1542838132-92c53300491e"),
     ),
-    inStock: bool(r.inStock ?? r.stockStatus === "in-stock", true),
+    inStock:
+      typeof r.stock === "number"
+        ? r.stock > 0
+        : bool(r.inStock ?? r.stockStatus === "in-stock", true),
     rating: num(r.rating, 4.5),
     reviews: num(r.reviews, 0),
     description: str(r.description, ""),
@@ -343,22 +371,8 @@ export async function fetchProducts(
   if (!API_BASE) return fallback();
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch(`${API_BASE}/products?limit=${limit}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    });
-    clearTimeout(timer);
-
-    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-
-    const json: unknown = await res.json();
-    const list = Array.isArray(json)
-      ? json
-      : (asRecord(json)?.products ?? asRecord(json)?.data ?? []);
-
-    if (!Array.isArray(list) || list.length === 0) throw new Error("Empty list");
+    const list = listOf(await getJson(`/products?limit=${limit}`));
+    if (list.length === 0) throw new Error("Empty list");
 
     const products = list
       .map((item, i) => normalize(item, i))
@@ -367,6 +381,81 @@ export async function fetchProducts(
     if (products.length === 0) throw new Error("No parseable products");
 
     return { products, source: "api" };
+  } catch {
+    return fallback();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Categories                                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Curated landing-page art and copy for the categories the backend seeds,
+ * keyed by slug. Categories without an entry fall back to their own image
+ * and a generic blurb.
+ */
+const curatedCategories: Record<string, { image: string; blurb: string }> = {
+  fruits: {
+    image: img("photo-1610832958506-aa56368176cf"),
+    blurb: "Seasonal & exotic fruits",
+  },
+  vegetables: {
+    image: img("photo-1471193945509-9ad0617afabf"),
+    blurb: "Farm-picked greens & roots",
+  },
+  "dairy-eggs": {
+    image: img("photo-1550583724-b2692b85b150"),
+    blurb: "Milk, cheese & farm eggs",
+  },
+  "meat-fish": {
+    image: img("photo-1504674900247-0877df9cc836"),
+    blurb: "Halal certified cuts",
+  },
+  beverages: {
+    image: img("photo-1553530666-ba11a7da3888"),
+    blurb: "Juices, teas & smoothies",
+  },
+  "pantry-staples": {
+    image: img("photo-1474979266404-7eaacbcd87c5"),
+    blurb: "Oils, grains & spices",
+  },
+};
+
+/**
+ * Fetch the seeded category list (names, slugs, live product counts) from
+ * the backend so the shop filters and nav links always match the database.
+ * Falls back to the bundled static list when the API is unavailable.
+ */
+export async function fetchCategories(): Promise<{
+  categories: Category[];
+  source: "api" | "fallback";
+}> {
+  const fallback = () => ({ categories, source: "fallback" as const });
+  if (!API_BASE) return fallback();
+
+  try {
+    const list = listOf(await getJson("/categories"));
+    if (list.length === 0) throw new Error("Empty list");
+
+    const mapped: Category[] = list.flatMap((raw) => {
+      const r = asRecord(raw);
+      if (!r || typeof r.name !== "string" || !r.name) return [];
+      const slug = str(r.slug);
+      const curated = slug ? curatedCategories[slug] : undefined;
+      return [
+        {
+          name: r.name,
+          slug: slug || undefined,
+          image: curated?.image ?? str(r.image, img("photo-1542838132-92c53300491e")),
+          count: num(r.productCount ?? r.count, 0),
+          blurb: curated?.blurb ?? "Fresh picks from partner stores",
+        },
+      ];
+    });
+
+    if (mapped.length === 0) throw new Error("No parseable categories");
+    return { categories: mapped, source: "api" };
   } catch {
     return fallback();
   }

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { PackageSearch, Search } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import Reveal from "@/components/Reveal";
-import { categories } from "@/lib/data";
+import { useCategories } from "@/lib/use-categories";
 import { useProducts } from "@/lib/use-products";
 
 function CardSkeleton() {
@@ -29,8 +29,17 @@ export default function ShopView() {
 
   const [active, setActive] = useState(initialCategory);
   const { products, loading } = useProducts(24);
+  const { categories } = useCategories();
 
-  const chips = ["All", ...categories.map((c) => c.name)];
+  const chips = [
+    "All",
+    ...categories.map((c) => c.name),
+    // A category deep-linked from elsewhere stays visible even before the
+    // API list arrives (or when it is unavailable).
+    ...(active !== "All" && !categories.some((c) => c.name === active)
+      ? [active]
+      : []),
+  ];
 
   const filtered = useMemo(() => {
     return products.filter((p) => {

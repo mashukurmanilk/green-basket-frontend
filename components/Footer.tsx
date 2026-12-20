@@ -1,8 +1,10 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import CopyrightYear from "@/components/CopyrightYear";
-import { sampleProducts } from "@/lib/data";
+import { useProducts } from "@/lib/use-products";
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
@@ -30,7 +32,9 @@ const SOCIAL_ICONS: Record<string, React.ReactNode> = {
 };
 
 export default function Footer() {
-  const latest = sampleProducts.slice(0, 3);
+  // "Fresh Today" comes from the backend catalogue like every other section.
+  const { products, loading } = useProducts(3);
+  const latest = products.slice(0, 3);
 
   return (
     <footer className="bg-ink-950 text-white">
@@ -157,7 +161,17 @@ export default function Footer() {
             Fresh Today
           </h3>
           <ul className="mt-5 space-y-4">
-            {latest.map((product) => (
+            {loading && latest.length === 0
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <li key={`skeleton-${i}`} className="flex animate-pulse items-center gap-3">
+                    <span className="h-14 w-14 shrink-0 rounded-lg bg-white/10" />
+                    <span className="flex-1 space-y-2">
+                      <span className="block h-3 w-2/3 rounded bg-white/10" />
+                      <span className="block h-3 w-1/3 rounded bg-white/10" />
+                    </span>
+                  </li>
+                ))
+              : latest.map((product) => (
               <li key={product.id}>
                 <Link href="/shop" className="group flex items-center gap-3">
                   <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white/10">
