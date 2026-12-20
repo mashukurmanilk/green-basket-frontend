@@ -144,57 +144,14 @@ export default function AuthCard() {
   };
 
   return (
-    <div className="bg-cream pt-28 pb-20 sm:pt-32">
-      <div className="mx-auto grid max-w-[1000px] gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:px-10">
-        {/* Brand panel */}
-        <aside className="relative hidden overflow-hidden rounded-3xl bg-ink-950 p-8 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-brand-500/25 blur-3xl" />
-          <div className="relative">
-            <Link href="/" className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-brand-400">
-                <svg viewBox="0 0 24 24" className="h-6 w-6 text-brand-400" fill="none">
-                  <path
-                    d="M12 21c-4.5 0-7-2.8-7-7 0-4.2 3.4-8.5 9-11 .3-.1.6.2.5.5C13.4 6.9 12 9 12 11c0 1.4.6 2.4 1.6 3M12 21c4.5 0 7-2.8 7-7 0-1.6-.5-3.2-1.3-4.6"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                  />
-                  <path d="M12 21v-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span className="font-display text-lg uppercase">GreenBasket</span>
-            </Link>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink-950 px-4 pt-36 pb-24 sm:px-6">
+      {/* Ambient brand glow so the dark backdrop isn't flat */}
+      <div className="pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-brand-500/10 blur-3xl" />
 
-            <h2 className="heading-grunge mt-8 font-display text-3xl leading-tight uppercase">
-              Your groceries,
-              <br />
-              <span className="text-brand-400">one login away</span>
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-white/65">
-              Sign in to track orders, manage your cart and reorder favourites.
-              Store managers get their own dashboard for stock and orders.
-            </p>
-          </div>
-
-          <ul className="relative space-y-3 text-sm text-white/70">
-            {[
-              "Track every order in real time",
-              "Save delivery addresses & favourites",
-              "Store manager & admin dashboards",
-            ].map((item) => (
-              <li key={item} className="flex items-center gap-3">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500 text-ink-950">
-                  <Check className="h-3.5 w-3.5" />
-                </span>
-                {item}
-              </li>
-            ))}
-          </ul>
-        </aside>
-
-        {/* Form card */}
-        <div className="rounded-3xl border border-ink-950/10 bg-white p-6 shadow-[0_30px_60px_-45px_rgba(10,14,11,0.7)] sm:p-9">
-          <div className="flex rounded-full border border-ink-950/10 bg-cream p-1">
+      {/* Form card */}
+      <div className="relative w-full max-w-2xl rounded-3xl border border-white/10 bg-white p-6 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.9)] sm:p-9 lg:p-12">
+        <div className="flex rounded-full border border-ink-950/10 bg-cream p-1">
             {(["login", "register"] as Mode[]).map((m) => (
               <button
                 key={m}
@@ -222,7 +179,7 @@ export default function AuthCard() {
             <motion.div
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-4 flex items-start gap-2.5 rounded-2xl border border-brand-500/40 bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800"
+              className="mt-6 flex items-start gap-2.5 rounded-2xl border border-brand-500/40 bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800"
             >
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
               <span>
@@ -250,16 +207,16 @@ export default function AuthCard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.22 }}
             >
-              <h1 className="mt-6 font-display text-2xl text-ink-950 uppercase">
+              <h1 className="mt-9 font-display text-2xl text-ink-950 uppercase">
                 {mode === "login" ? "Welcome back" : "Create an account"}
               </h1>
-              <p className="mt-1.5 text-sm text-ink-600">
+              <p className="mt-3 text-sm text-ink-600">
                 {mode === "login"
                   ? "Log in to continue shopping with GreenBasket."
                   : "Register as a Normal User or a Store Manager."}
               </p>
 
-              <form onSubmit={submit} noValidate className="mt-6 space-y-4">
+              <form onSubmit={submit} noValidate className="mt-9 space-y-6">
                 {mode === "register" && (
                   <Field
                     id="name"
@@ -378,7 +335,7 @@ export default function AuthCard() {
                 )}
               </form>
 
-              <div className="my-5 flex items-center gap-3 text-xs text-ink-600">
+              <div className="my-9 flex items-center gap-3 text-xs text-ink-600">
                 <span className="h-px flex-1 bg-ink-950/10" />
                 OR
                 <span className="h-px flex-1 bg-ink-950/10" />
@@ -388,7 +345,7 @@ export default function AuthCard() {
                 label={mode === "login" ? "Log in with Google" : "Sign up with Google"}
               />
 
-              <p className="mt-5 text-center text-sm text-ink-600">
+              <p className="mt-6 text-center text-sm text-ink-600">
                 {mode === "login" ? (
                   <>
                     New to GreenBasket?{" "}
