@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, Plus, ShoppingCart, Star } from "lucide-react";
 import { useCart } from "@/lib/cart";
+import { isAuthenticated } from "@/lib/auth";
 import type { Product } from "@/lib/data";
 
 const money = (v: number) =>
@@ -11,8 +13,26 @@ const money = (v: number) =>
 export default function ProductCard({ product }: { product: Product }) {
   const { addItem, lastAddedId } = useCart();
   const justAdded = lastAddedId === product.id;
+  const router = useRouter();
+  const pathname = usePathname();
 
   const price = product.discountPrice ?? product.price;
+
+  /** Guests are never allowed to add items — they are sent to sign in first. */
+  const addToCart = () => {
+    if (!isAuthenticated()) {
+      router.push(`/login?next=${encodeURIComponent(pathname)}&reason=cart`);
+      return;
+    }
+    addItem({
+      id: product.id,
+      name: product.name,
+      store: product.store,
+      unit: product.unit,
+      price,
+      image: product.image,
+    });
+  };
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-ink-950/10 bg-white shadow-[0_2px_14px_-8px_rgba(10,14,11,0.3)] transition duration-300 hover:-translate-y-1.5 hover:border-brand-500/40 hover:shadow-[0_24px_40px_-24px_rgba(10,14,11,0.45)]">
@@ -98,16 +118,7 @@ export default function ProductCard({ product }: { product: Product }) {
         <button
           type="button"
           disabled={!product.inStock}
-          onClick={() =>
-            addItem({
-              id: product.id,
-              name: product.name,
-              store: product.store,
-              unit: product.unit,
-              price,
-              image: product.image,
-            })
-          }
+          onClick={addToCart}
           className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold transition ${
             !product.inStock
               ? "cursor-not-allowed bg-ink-950/10 text-ink-600"
