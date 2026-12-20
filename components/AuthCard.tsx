@@ -7,7 +7,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
-  Check,
   Image as ImageIcon,
   Lock,
   Mail,
@@ -149,9 +148,11 @@ export default function AuthCard() {
       <div className="pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full bg-brand-500/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-brand-500/10 blur-3xl" />
 
-      {/* Form card */}
-      <div className="relative w-full max-w-2xl rounded-3xl border border-white/10 bg-white p-6 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.9)] sm:p-9 lg:p-12">
-        <div className="flex rounded-full border border-ink-950/10 bg-cream p-1">
+      {/* Centered, wider form card */}
+      <div className="relative mx-auto w-full max-w-2xl">
+        {/* Form card */}
+        <div className="rounded-3xl border border-white/10 bg-white p-6 shadow-[0_40px_90px_-50px_rgba(0,0,0,0.9)] sm:p-9 lg:p-12">
+          <div className="flex rounded-full border border-ink-950/10 bg-cream p-1">
             {(["login", "register"] as Mode[]).map((m) => (
               <button
                 key={m}

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 function AuthFallback() {
-  return <div className="min-h-screen bg-cream" />;
+  return <div className="min-h-screen bg-ink-950" />;
 }
 
 export default function LoginPage() {
