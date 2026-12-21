@@ -10,6 +10,7 @@ import {
   BadgeCheck,
   Banknote,
   CheckCircle2,
+  CreditCard,
   Lock,
   MapPin,
   Phone,
@@ -37,8 +38,11 @@ export default function CheckoutView() {
   const session = useSession();
   const router = useRouter();
 
+  const [paymentMethod, setPaymentMethod] = useState<"COD" | "SSLCommerz">("COD");
   const [failure, setFailure] = useState<string | null>(null);
+  const [failedOrderNo, setFailedOrderNo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [statusText, setStatusText] = useState<string | null>(null);
   const [order, setOrder] = useState<PlacedOrder | null>(null);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -62,19 +66,26 @@ export default function CheckoutView() {
     }
 
     setFailure(null);
+    setFailedOrderNo(null);
     setSubmitting(true);
+    setStatusText(
+      paymentMethod === "SSLCommerz"
+        ? "Creating your order…"
+        : "Placing your order…",
+    );
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           delivery: { name, phone, address },
-          paymentMethod: "COD",
+          paymentMethod,
         }),
       });
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         message?: string;
+        requiresPayment?: boolean;
         order?: { id?: string; orderNo?: string; total?: number };
       } | null;
 
@@ -89,6 +100,33 @@ export default function CheckoutView() {
         return;
       }
 
+      // Online payment: keep the cart until SSLCommerz validates success (CHK-4).
+      if (paymentMethod === "SSLCommerz" && json.order.id) {
+        setStatusText("Connecting to SSLCommerz…");
+        const initRes = await fetch("/api/payments/init", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: json.order.id }),
+        });
+        const initJson = (await initRes.json().catch(() => null)) as {
+          success?: boolean;
+          message?: string;
+          gatewayURL?: string;
+        } | null;
+
+        if (!initRes.ok || !initJson?.success || !initJson.gatewayURL) {
+          setFailedOrderNo(json.order.orderNo ?? null);
+          setFailure(
+            initJson?.message ??
+              "Could not start online payment. Please try Cash on Delivery or check your SSLCommerz configuration.",
+          );
+          return;
+        }
+
+        window.location.assign(initJson.gatewayURL);
+        return;
+      }
+
       setOrder({
         id: json.order.id ?? "",
         orderNo: json.order.orderNo ?? "",
@@ -100,6 +138,7 @@ export default function CheckoutView() {
       setFailure("Could not reach the server. Is the backend running?");
     } finally {
       setSubmitting(false);
+      setStatusText(null);
     }
   };
 
@@ -327,38 +366,93 @@ export default function CheckoutView() {
                 <p className="mb-2 text-xs font-bold tracking-wider text-ink-600 uppercase">
                   Payment method
                 </p>
-                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-brand-500 bg-brand-50 px-4 py-3.5">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="COD"
-                    defaultChecked
-                    className="h-4 w-4 accent-brand-600"
-                  />
-                  <Banknote className="h-5 w-5 shrink-0 text-brand-700" />
-                  <span className="flex-1 text-sm font-bold text-ink-950">
-                    Cash on Delivery
-                  </span>
-                  <span className="text-xs font-semibold text-brand-700">
-                    Pay the rider
-                  </span>
-                </label>
+                <div className="space-y-3">
+                  <label
+                    className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3.5 transition ${
+                      paymentMethod === "COD"
+                        ? "border-brand-500 bg-brand-50"
+                        : "border-ink-950/15 bg-white hover:border-brand-500/50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="COD"
+                      checked={paymentMethod === "COD"}
+                      onChange={() => setPaymentMethod("COD")}
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    <Banknote className="h-5 w-5 shrink-0 text-brand-700" />
+                    <span className="flex-1 text-sm font-bold text-ink-950">
+                      Cash on Delivery
+                    </span>
+                    <span className="text-xs font-semibold text-brand-700">
+                      Pay the rider
+                    </span>
+                  </label>
+
+                  <label
+                    className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3.5 transition ${
+                      paymentMethod === "SSLCommerz"
+                        ? "border-brand-500 bg-brand-50"
+                        : "border-ink-950/15 bg-white hover:border-brand-500/50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="SSLCommerz"
+                      checked={paymentMethod === "SSLCommerz"}
+                      onChange={() => setPaymentMethod("SSLCommerz")}
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    <CreditCard className="h-5 w-5 shrink-0 text-brand-700" />
+                    <span className="flex-1">
+                      <span className="block text-sm font-bold text-ink-950">
+                        Online Payment (SSLCommerz)
+                      </span>
+                      <span className="block text-[11px] text-ink-600">
+                        Cards, bKash, Nagad & internet banking
+                      </span>
+                    </span>
+                    <span className="text-xs font-semibold text-brand-700">
+                      Secure
+                    </span>
+                  </label>
+                </div>
                 <p className="mt-2 flex items-center gap-2 text-xs text-ink-600">
                   <BadgeCheck className="h-3.5 w-3.5 text-brand-600" />
-                  Online payment (bKash / card) activates once SSLCommerz
-                  credentials are configured on the backend.
+                  {paymentMethod === "SSLCommerz"
+                    ? "You will be redirected to SSLCommerz to pay securely. Your cart stays safe until payment succeeds."
+                    : "Pay cash upon delivery. Your order is placed immediately."}
                 </p>
               </div>
             </div>
 
             {failure && (
-              <p
+              <div
                 role="alert"
                 className="mt-6 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs leading-relaxed text-red-700"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                {failure}
-              </p>
+                <div>
+                  <p>{failure}</p>
+                  {failedOrderNo && (
+                    <p className="mt-1">
+                      Pending order{" "}
+                      <strong className="font-bold">{failedOrderNo}</strong> was
+                      saved. You can cancel it from{" "}
+                      <Link
+                        href="/dashboard/customer/orders"
+                        className="font-bold underline"
+                      >
+                        My Orders
+                      </Link>
+                      .
+                    </p>
+                  )}
+                </div>
+              </div>
             )}
 
             <button
@@ -366,7 +460,11 @@ export default function CheckoutView() {
               disabled={submitting}
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3.5 font-display text-sm tracking-wide text-ink-950 uppercase transition hover:bg-brand-400 disabled:opacity-60"
             >
-              {submitting ? "Placing your order…" : "Place order"}
+              {submitting
+                ? (statusText ?? "Please wait…")
+                : paymentMethod === "SSLCommerz"
+                  ? "Proceed to SSLCommerz"
+                  : "Place order"}
               {!submitting && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
