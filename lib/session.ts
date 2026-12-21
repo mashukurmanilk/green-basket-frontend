@@ -16,7 +16,7 @@
  */
 
 import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 /** httpOnly cookie that carries the signed session token. */
 export const SESSION_COOKIE = "gb_session";
@@ -109,13 +109,24 @@ export async function getSessionToken(): Promise<string | null> {
   return claims?.token ?? null;
 }
 
+/**
+ * `Secure` cookies are dropped by browsers on a plain http origin, so a
+ * production build served over `http://localhost` (the usual local setup)
+ * must not set the flag — only a real https deployment should.
+ */
+async function isSecureOrigin(): Promise<boolean> {
+  if (process.env.NODE_ENV !== "production") return false;
+  const host = (await headers()).get("host") ?? "";
+  return !/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/i.test(host);
+}
+
 /** Persist a freshly signed session as an httpOnly cookie. */
 export async function createSession(claims: SessionClaims): Promise<void> {
   const store = await cookies();
   store.set(SESSION_COOKIE, signSession(claims), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: await isSecureOrigin(),
     path: "/",
     maxAge: SESSION_MAX_AGE,
   });

@@ -220,7 +220,7 @@ export default function Navbar() {
           {/* Right actions */}
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
-              href="/shop"
+              href="/cart"
               onClick={closeOverlays}
               aria-label={`Cart with ${count} items`}
               className="relative flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-brand-400 hover:text-brand-400"
