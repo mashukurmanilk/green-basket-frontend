@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { Archivo_Black, Inter } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/lib/cart";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import BackToTop from "@/components/BackToTop";
+import AppChrome from "@/components/AppChrome";
 
 const archivoBlack = Archivo_Black({
   weight: "400",
@@ -33,10 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <BackToTop />
+          <AppChrome>{children}</AppChrome>
         </CartProvider>
       </body>
     </html>

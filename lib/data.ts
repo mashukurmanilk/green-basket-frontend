@@ -30,6 +30,7 @@ export const img = (id: string, w = 900) =>
 /* ------------------------------------------------------------------ */
 
 export type Category = {
+  id?: string;
   name: string;
   image: string;
   count: number;
@@ -445,6 +446,7 @@ export async function fetchCategories(): Promise<{
       const curated = slug ? curatedCategories[slug] : undefined;
       return [
         {
+          id: str(r.id ?? r._id) || undefined,
           name: r.name,
           slug: slug || undefined,
           image: curated?.image ?? str(r.image, img("photo-1542838132-92c53300491e")),

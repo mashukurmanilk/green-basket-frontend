@@ -5,6 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ChevronDown,
+  ClipboardList,
+  LayoutDashboard,
   LayoutGrid,
   LogOut,
   MapPin,
@@ -17,6 +20,7 @@ import {
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { logOut, restoreSession, useSession } from "@/lib/auth";
+import { dashboardPathForRole, roleLabel } from "@/lib/rbac";
 import { useCategories } from "@/lib/use-categories";
 
 const NAV_LINKS = [
@@ -65,8 +69,11 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  const dashboardHref = session ? dashboardPathForRole(session.role) : "/login";
 
   const onHome = pathname === "/";
 
@@ -99,6 +106,7 @@ export default function Navbar() {
   const closeOverlays = () => {
     setMobileOpen(false);
     setCategoriesOpen(false);
+    setProfileOpen(false);
     setSearchOpen(false);
   };
 
@@ -175,6 +183,19 @@ export default function Navbar() {
               </Link>
             ))}
 
+            {session && (
+              <Link
+                href={dashboardHref}
+                className={`relative rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                  isActive("/dashboard")
+                    ? "text-brand-400"
+                    : "text-white/85 hover:text-brand-400"
+                }`}
+              >
+                Dashboard
+              </Link>
+            )}
+
             <button
               type="button"
               aria-label="Search products"
@@ -242,24 +263,91 @@ export default function Navbar() {
             </Link>
 
             {session ? (
-              <div className="hidden items-center gap-2 sm:flex">
-                <span
-                  title={session.email}
-                  className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white"
+              <div
+                className="relative hidden sm:block"
+                onMouseLeave={() => setProfileOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  aria-expanded={profileOpen}
+                  aria-label="Open profile menu"
+                  className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-2 text-sm font-semibold text-white transition hover:border-brand-400"
                 >
                   <SessionAvatar name={session.name} />
                   <span className="max-w-24 truncate">
                     {session.name.split(" ")[0]}
                   </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  aria-label="Log out"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-brand-400 hover:text-brand-400"
-                >
-                  <LogOut className="h-4 w-4" />
+                  <ChevronDown
+                    className={`h-4 w-4 text-white/60 transition ${
+                      profileOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
+
+                <AnimatePresence>
+                  {profileOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.16 }}
+                      className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-white/10 bg-ink-900 p-2 shadow-2xl"
+                    >
+                      <div className="border-b border-white/10 px-3 py-2.5">
+                        <p className="truncate text-sm font-bold text-white">
+                          {session.name}
+                        </p>
+                        <p className="truncate text-xs text-white/50">
+                          {session.email}
+                        </p>
+                        <span className="mt-1.5 inline-flex rounded-full bg-brand-500/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-brand-400 uppercase">
+                          {roleLabel(session.role)}
+                        </span>
+                      </div>
+
+                      <div className="py-1.5">
+                        <Link
+                          href={dashboardHref}
+                          onClick={closeOverlays}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-white/85 transition hover:bg-white/5 hover:text-brand-400"
+                        >
+                          <LayoutDashboard className="h-4 w-4" />
+                          Dashboard
+                        </Link>
+                        {session.role === "user" && (
+                          <Link
+                            href="/dashboard/customer/orders"
+                            onClick={closeOverlays}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-white/85 transition hover:bg-white/5 hover:text-brand-400"
+                          >
+                            <ClipboardList className="h-4 w-4" />
+                            My Orders
+                          </Link>
+                        )}
+                        <Link
+                          href={`${dashboardHref}/profile`}
+                          onClick={closeOverlays}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-white/85 transition hover:bg-white/5 hover:text-brand-400"
+                        >
+                          <User className="h-4 w-4" />
+                          Profile
+                        </Link>
+                      </div>
+
+                      <div className="border-t border-white/10 pt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleLogout()}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-red-300 transition hover:bg-red-500/15"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          Log out
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
               <Link
@@ -348,10 +436,18 @@ export default function Navbar() {
                       <SessionAvatar name={session.name} />
                       <span className="truncate">{session.name}</span>
                     </span>
-                    <span className="shrink-0 text-xs text-white/50 capitalize">
-                      {session.role}
+                    <span className="shrink-0 text-xs text-brand-400">
+                      {roleLabel(session.role)}
                     </span>
                   </div>
+                  <Link
+                    href={dashboardHref}
+                    onClick={closeOverlays}
+                    className="flex items-center justify-center gap-2 rounded-full border border-brand-400/50 bg-white/5 px-5 py-3.5 font-semibold text-white"
+                  >
+                    <LayoutDashboard className="h-4 w-4 text-brand-400" />
+                    Dashboard
+                  </Link>
                   <button
                     type="button"
                     onClick={() => void handleLogout()}

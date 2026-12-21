@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { setSession, type Session } from "@/lib/auth";
+import { dashboardPathForRole, safeReturnPath } from "@/lib/rbac";
 
 type Mode = "login" | "register";
 
@@ -175,7 +176,7 @@ export default function AuthCard() {
       }
 
       setSession(json.user);
-      router.push(next && next.startsWith("/") ? next : "/");
+      router.push(safeReturnPath(next, dashboardPathForRole(json.user.role)));
       router.refresh();
     } catch {
       setFailure("Could not reach the server. Is the backend running?");

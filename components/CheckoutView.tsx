@@ -162,16 +162,16 @@ export default function CheckoutView() {
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Link
-                href="/shop"
+                href="/dashboard/customer/orders"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3.5 text-sm font-bold text-ink-950 transition hover:bg-brand-400"
               >
-                Continue shopping <ArrowRight className="h-4 w-4" />
+                Track in My Orders <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/"
+                href="/shop"
                 className="inline-flex items-center justify-center rounded-full border border-ink-950/15 px-6 py-3.5 text-sm font-bold text-ink-950 transition hover:border-brand-500"
               >
-                Back to home
+                Continue shopping
               </Link>
             </div>
           </div>
